@@ -7,8 +7,22 @@
 # print(str(sys.path))
 
 import libsbml
-from biocrnpyler.utils.sbmlutil import add_species
+import numpy as np
+from biocrnpyler.utils.sbmlutil import add_all_species
+from biocrnpyler import *
 from ..utils import get_binding_energy
+
+# defines kr based on thermo model
+def infer_kr(delta_g, kf, Gibbs=True, T=310, rna_0=1000):
+    
+    R = 8.314
+
+    if Gibbs:
+        Ks = np.exp((-delta_g*4184)/(R*T))
+    else:
+        Ks = ( np.exp(-0.8*((delta_g) + 10)) ) / rna_0
+
+    return kf / Ks
 
 class TooManyFilesError(ValueError):
     pass
@@ -27,19 +41,52 @@ class model():
         elif sbol_file is not None:
             self.xml_file = sbol_file
 
+    def add_interference(self, default_compartment, transcriptome_path, query_path, kf=1e6):
+
+        self.intrxns = get_binding_energy(query_path, transcriptome_path)
+
+        transcriptome_species = []
+        transcriptome_complexes = []
+        transcriptome_intrxn_rxns = []
+        id1_lst = []
+        
+        for intrxn in self.intrxns.index:
+
+            current_transcriptome_species = Species(self.intrxns['id1'][intrxn], compartment=default_compartment)
+            current_circuit_species = Species(self.intrxns['id2'][intrxn], compartment=default_compartment)
+
+            if self.intrxns['id1'][intrxn] not in id1_lst:
+                id1_lst.append(self.intrxns['id1'][intrxn])
+                transcriptome_species.append(current_transcriptome_species)
+            transcriptome_complexes.append(Species(self.intrxns['id1'][intrxn] + '_' + self.intrxns['id2'][intrxn], compartment=default_compartment))
+            transcriptome_intrxn_rxns.append(Reaction.from_massaction([current_transcriptome_species, current_circuit_species], [transcriptome_complexes[intrxn]],
+                                k_forward=kf,
+                                k_reverse=infer_kr(self.intrxns['E'][intrxn], kf, Gibbs=True)))
+
+        # adding new rxns to SBML
         reader = libsbml.SBMLReader()
         document = reader.readSBML(self.xml_file)
         model = document.getModel()
 
-        for species in model.getListOfSpecies():
-            print(species)
-
-        print('\n\n')
-
-        add_species(model, model.getCompartment('default'), 'rna_i', 'rna_i')
+        print('Species and Reactions\n')
 
         for species in model.getListOfSpecies():
             print(species)
+
+        for reaction in model.getListOfReactions():
+                    print(reaction)
+
+        print('\nSpecies and Reactions Modified\n')
+
+        add_all_species(model, transcriptome_species, {})
+
+        add_all_reactions(model, transcriptome_intrxn_rxns)
+
+        for species in model.getListOfSpecies():
+            print(species)
+
+        for reaction in model.getListOfReactions():
+                            print(reaction)
 
         print('\n\n')
 
@@ -48,24 +95,7 @@ class model():
         writer = libsbml.SBMLWriter()
         success = writer.writeSBML(document, 'outputs/xmls/crn_model_ctRSD_modified.xml')
 
-# ## Add interfering RNA
-# # defines kr based on thermo model
-# def infer_kr(delta_g, kf, Gibbs=True, T=310, rna_0=1000):
+    def view_interxns(self):
+          pass
     
-#     R = 8.314
-
-#     if Gibbs:
-#         Ks = np.exp((-delta_g*4184)/(R*T))
-#     else:
-#         Ks = ( np.exp(-0.8*((delta_g) + 10)) ) / rna_0
-
-#     return kf / Ks
-# # rate constants
-# kf = 1e6
-
-# ## RNA Interferer
-# rna_i = Species('rna_i', compartment=default_compartment)
-# complex_rna = Complex([rna_i, CRN_0.species[1]], compartment=default_compartment)
-# rxn_i = Reaction.from_massaction([rna_i, CRN_0.species[1]], [complex_rna],
-#                                  k_forward=kf,
-#                                  k_reverse=infer_kr(-10, kf, Gibbs=True))
+    

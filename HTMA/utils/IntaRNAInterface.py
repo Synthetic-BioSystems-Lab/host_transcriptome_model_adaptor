@@ -5,10 +5,10 @@ import pandas as pd
 def get_binding_energy(query_path, target_path):
 
     command = ['IntaRNA', '-q', query_path, '-t', target_path, "--outMode=C",
-                    "--out=Outputs/temp_interfering_RNA.csv", '--seedBP=6']
+                    "--out=outputs/temp_interfering_RNA.csv", '--seedBP=6']
 
     subprocess.run(command)
 
-    df = pd.read_csv("Outputs/temp_interfering_RNA.csv", sep=';')
+    df = pd.read_csv("outputs/temp_interfering_RNA.csv", sep=';')
 
     return df
