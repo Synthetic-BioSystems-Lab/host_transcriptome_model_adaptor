@@ -6,6 +6,8 @@
 
 # print(str(sys.path))
 
+import libsbml
+from biocrnpyler.utils.sbmlutil import add_species
 from ..utils import get_binding_energy
 
 class TooManyFilesError(ValueError):
@@ -14,14 +16,37 @@ class TooManyFilesError(ValueError):
 class model():
     def __init__(self, name, sbml_file=None, sbol_file=None):
         self.name = name
+
+        # Check file type
         if sbml_file is None and sbol_file is None:
             raise FileNotFoundError('SBML or SBOL file needed in argument.')
         if sbml_file is not None and sbol_file is not None:
             raise TooManyFilesError("Choose either sbml or sbol file.")
         elif sbml_file is not None:
-            self.xmlfile = sbml_file
+            self.xml_file = sbml_file
         elif sbol_file is not None:
             self.xml_file = sbol_file
+
+        reader = libsbml.SBMLReader()
+        document = reader.readSBML(self.xml_file)
+        model = document.getModel()
+
+        for species in model.getListOfSpecies():
+            print(species)
+
+        print('\n\n')
+
+        add_species(model, model.getCompartment('default'), 'rna_i', 'rna_i')
+
+        for species in model.getListOfSpecies():
+            print(species)
+
+        print('\n\n')
+
+        print(f"Loaded Model: {model.getName()}")
+
+        writer = libsbml.SBMLWriter()
+        success = writer.writeSBML(document, 'outputs/xmls/crn_model_ctRSD_modified.xml')
 
 # ## Add interfering RNA
 # # defines kr based on thermo model

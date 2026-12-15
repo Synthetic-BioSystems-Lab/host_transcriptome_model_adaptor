@@ -1,7 +1,7 @@
 import subprocess
 import pandas as pd
 
-# Uses IntaRNA to calculate binding energy 
+# Uses IntaRNA to calculate binding energy through command line
 def get_binding_energy(query_path, target_path):
 
     command = ['IntaRNA', '-q', query_path, '-t', target_path, "--outMode=C",
