@@ -8,11 +8,20 @@
 
 from ..utils import get_binding_energy
 
+class TooManyFilesError(ValueError):
+    pass
+
 class model():
     def __init__(self, name, sbml_file=None, sbol_file=None):
         self.name = name
         if sbml_file is None and sbol_file is None:
             raise FileNotFoundError('SBML or SBOL file needed in argument.')
+        if sbml_file is not None and sbol_file is not None:
+            raise TooManyFilesError("Choose either sbml or sbol file.")
+        elif sbml_file is not None:
+            self.xmlfile = sbml_file
+        elif sbol_file is not None:
+            self.xml_file = sbol_file
 
 # ## Add interfering RNA
 # # defines kr based on thermo model
